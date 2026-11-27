@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>乘加口算挑战</title>
+<style>
+  :root{
+    --bg1:#667eea; --bg2:#764ba2;
+    --card:#ffffff; --ink:#2d3748;
+    --ok:#38a169; --bad:#e53e3e;
+    --key:#edf2f7; --keyPress:#cbd5e0;
+    --accent:#f6ad55; --confirm:#38a169; --del:#fc8181;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{min-height:100%; margin:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    color:var(--ink); display:flex; justify-content:center; align-items:flex-start;
+    padding:8px;
+  }
+  .app{
+    width:100%; max-width:420px; background:var(--card); border-radius:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.35); overflow:hidden; position:relative;
+  }
+  .screen{display:none; padding:12px 16px 16px; flex-direction:column;}
+  .screen.active{display:flex;}
+
+  /* ===== 开始页 ===== */
+  #startScreen{align-items:center; justify-content:center; text-align:center; min-height:calc(100dvh - 60px);}
+  .logo{font-size:42px; line-height:1;}
+  h1{margin:8px 0 4px; font-size:22px;}
+  .sub{color:#718096; font-size:13px; margin-bottom:4px;}
+  .rule{
+    background:#f7fafc; border-radius:14px; padding:10px 14px; font-size:12.5px;
+    color:#4a5568; text-align:left; margin:12px 0 16px; line-height:1.9;
+  }
+  .btn-main{
+    border:none; outline:none; cursor:pointer; font-size:18px; font-weight:700;
+    color:#fff; background:linear-gradient(135deg,#f6ad55,#ed8936);
+    padding:13px 48px; border-radius:999px; letter-spacing:2px;
+    box-shadow:0 8px 20px rgba(237,137,54,.45); transition:transform .1s;
+  }
+  .btn-main:active{transform:scale(.96);}
+
+  /* ===== 答题页 ===== */
+  .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .pill{background:#f7fafc; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:600; color:#4a5568;}
+  .pill.timer{font-variant-numeric:tabular-nums; background:#fefcbf; color:#975a16;}
+  .progress{height:7px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-bottom:10px;}
+  .progress .bar{height:100%; width:0%; background:linear-gradient(90deg,#68d391,#38a169); border-radius:999px; transition:width .3s;}
+
+  .qcard{
+    background:#ebf8ff; border:2px solid #bee3f8; border-radius:16px;
+    padding:12px 8px; text-align:center; margin-bottom:8px; transition:background .2s,border-color .2s;
+  }
+  .qcard.ok{background:#f0fff4; border-color:#9ae6b4;}
+  .qcard.bad{background:#fff5f5; border-color:#feb2b2;}
+  .question{font-size:clamp(32px, 10vw, 42px); font-weight:800; letter-spacing:2px; font-variant-numeric:tabular-nums;}
+  .answerbox{
+    margin-top:6px; display:inline-block; min-width:120px; padding:4px 16px;
+    background:#fff; border:2px dashed #a0aec0; border-radius:12px;
+    font-size:clamp(26px, 8vw, 32px); font-weight:800; font-variant-numeric:tabular-nums; color:#2b6cb0;
+    min-height:48px; line-height:40px;
+  }
+  .answerbox .cursor{display:inline-block; width:2px; height:26px; background:#2b6cb0; animation:blink 1s step-end infinite; vertical-align:middle; margin-left:2px;}
+  @keyframes blink{50%{opacity:0;}}
+  .feedback{height:22px; font-size:15px; font-weight:700; margin-bottom:6px; text-align:center;}
+  .feedback.ok{color:var(--ok);} .feedback.bad{color:var(--bad);}
+
+  .pad{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .key{
+    border:none; border-radius:14px; background:var(--key); color:var(--ink);
+    font-size:clamp(19px, 5.6vw, 23px); font-weight:700; padding:clamp(10px, 2.6vh, 16px) 0; cursor:pointer;
+    box-shadow:0 3px 0 #cbd5e0; transition:transform .06s, background .1s;
+  }
+  .key:active{transform:translateY(2px); box-shadow:none; background:var(--keyPress);}
+  .key.del{background:#fff5f5; color:#c53030; box-shadow:0 3px 0 #feb2b2; font-size:20px;}
+  .key.confirm{background:#f0fff4; color:#276749; box-shadow:0 3px 0 #9ae6b4;}
+  .key:disabled{opacity:.45; cursor:not-allowed;}
+
+  /* ===== 倒计时遮罩 ===== */
+  #countOverlay{
+    position:absolute; inset:0; background:rgba(45,55,72,.92); z-index:10;
+    display:none; align-items:center; justify-content:center; flex-direction:column; color:#fff;
+  }
+  #countOverlay.show{display:flex;}
+  .cnum{font-size:120px; font-weight:800; animation:pop .9s ease;}
+  @keyframes pop{0%{transform:scale(.3); opacity:0;}40%{transform:scale(1.15);}100%{transform:scale(1); opacity:1;}}
+  .cgo{font-size:56px; font-weight:800; color:#68d391; animation:pop .6s ease;}
+
+  /* ===== 结果页 ===== */
+  #endScreen{align-items:center; justify-content:center; text-align:center; min-height:calc(100dvh - 60px);}
+  .bigtime{font-size:44px; font-weight:800; color:#2b6cb0; font-variant-numeric:tabular-nums; margin:6px 0;}
+  .statrow{display:flex; gap:10px; margin:12px 0;}
+  .stat{flex:1; background:#f7fafc; border-radius:14px; padding:10px 6px;}
+  .stat .num{font-size:20px; font-weight:800;}
+  .stat .lab{font-size:11.5px; color:#718096; margin-top:4px;}
+  .wronglist{
+    width:100%; background:#fff5f5; border-radius:14px; padding:10px 14px; margin-bottom:14px;
+    font-size:13px; color:#c53030; text-align:left; line-height:2;
+  }
+  .wronglist:empty{display:none;}
+  .stars{font-size:44px; margin-bottom:4px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 开始页 -->
+  <div class="screen active" id="startScreen">
+    <div class="logo">🧮</div>
+    <h1>乘加口算挑战</h1>
+    <div class="sub">笔算乘法进位好帮手 · 如 6×8+4</div>
+    <div class="rule">
+      📖 一轮 10 道题，全部来自进位乘法常用乘加算式<br>
+      ⏱️ 3 秒倒计时后自动开始计时<br>
+      🔢 点数字键输入答案，✓ 确认，⌫ 删除<br>
+      🎵 答对答错有提示音，自动进入下一题<br>
+      🏁 全部答完显示总用时
+    </div>
+    <button class="btn-main" id="startBtn">开始挑战</button>
+  </div>
+
+  <!-- 答题页 -->
+  <div class="screen" id="playScreen">
+    <div class="topbar">
+      <span class="pill" id="progressPill">第 1 / 10 题</span>
+      <span class="pill timer" id="timerPill">0.0 秒</span>
+    </div>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <div class="qcard" id="qcard">
+      <div class="question" id="question">6 × 8 + 4 = ?</div>
+      <div class="answerbox" id="answerbox"><span id="answerText"></span><span class="cursor" id="cursor"></span></div>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <div class="pad" id="pad">
+      <button class="key" data-d="1">1</button>
+      <button class="key" data-d="2">2</button>
+      <button class="key" data-d="3">3</button>
+      <button class="key" data-d="4">4</button>
+      <button class="key" data-d="5">5</button>
+      <button class="key" data-d="6">6</button>
+      <button class="key" data-d="7">7</button>
+      <button class="key" data-d="8">8</button>
+      <button class="key" data-d="9">9</button>
+      <button class="key del" id="delKey">⌫ 删除</button>
+      <button class="key" data-d="0">0</button>
+      <button class="key confirm" id="okKey">✓ 确认</button>
+    </div>
+  </div>
+
+  <!-- 结果页 -->
+  <div class="screen" id="endScreen">
+    <div class="stars" id="stars">🎉</div>
+    <h1>挑战完成！</h1>
+    <div class="sub">本轮总用时</div>
+    <div class="bigtime" id="finalTime">--</div>
+    <div class="statrow">
+      <div class="stat"><div class="num" id="statOk">0</div><div class="lab">答对题数</div></div>
+      <div class="stat"><div class="num" id="statAcc">0%</div><div class="lab">正确率</div></div>
+      <div class="stat"><div class="num" id="statAvg">--</div><div class="lab">平均每题(秒)</div></div>
+    </div>
+    <div class="wronglist" id="wrongList"></div>
+    <button class="btn-main" id="retryBtn">再练一次</button>
+  </div>
+
+  <!-- 倒计时遮罩 -->
+  <div id="countOverlay">
+    <div class="cnum" id="countNum">3</div>
+  </div>
+</div>
+
+<script>
+/* ==================== 题库：进位乘法常用乘加两步口算 ====================
+   来源：多位数乘一位数、两位数笔算乘法中"满十进几"的口算环节
+   形如  a × b + c   （a、b 为 2~9 的乘法口诀因数，c 为进位数 1~8）
+   例如 6×8+4、4×7+3、9×9+8 …… 共 8×8×8 = 512 道全部纳入题库 */
+const BANK = [];
+for (let a = 2; a <= 9; a++)
+  for (let b = 2; b <= 9; b++)
+    for (let c = 1; c <= 8; c++)
+      BANK.push({ text: `${a} × ${b} + ${c}`, ans: a * b + c });
+
+const TOTAL = 10;          // 每轮题数
+const FEEDBACK_MS = 750;   // 答题反馈停留时长
+
+/* ==================== 音效（Web Audio 本地生成） ==================== */
+let ac = null;
+function getAC(){
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(freq, dur, type = 'sine', vol = .25, delay = 0){
+  const ctx = getAC(), t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + dur);
+}
+const sndTick   = () => tone(880, .12, 'sine', .2);                 // 倒计时
+const sndGo     = () => { tone(880, .1, 'sine', .25); tone(1320, .25, 'sine', .25, .1); };
+const sndKey    = () => tone(600, .05, 'square', .08);              // 按键
+const sndOk     = () => { tone(784, .12, 'sine', .3); tone(1175, .2, 'sine', .3, .1); };      // 答对
+const sndBad    = () => { tone(220, .25, 'sawtooth', .28); tone(180, .3, 'sawtooth', .22, .12); }; // 答错
+
+/* ==================== 状态与元素 ==================== */
+const $ = id => document.getElementById(id);
+let questions = [], idx = 0, input = '', timerInt = null, startTime = 0,
+    locked = false, okCount = 0, wrongList = [], lockedCountdown = false;
+
+function show(screen){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(screen).classList.add('active');
+}
+
+/* ---------- 出题：随机 10 道不重复 ---------- */
+function pickQuestions(){
+  const pool = BANK.slice();
+  for (let i = pool.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, TOTAL);
+}
+
+/* ---------- 开始 / 倒计时 ---------- */
+function startRound(){
+  questions = pickQuestions();
+  idx = 0; okCount = 0; wrongList = []; input = ''; locked = false;
+  $('timerPill').textContent = '0.0 秒';
+  updateProgress();
+  show('playScreen');
+  renderQuestion();
+  runCountdown();
+}
+
+function runCountdown(){
+  lockedCountdown = true; setPadEnabled(false);
+  const ov = $('countOverlay'), num = $('countNum');
+  ov.classList.add('show');
+  let n = 3;
+  num.className = 'cnum'; num.textContent = n; sndTick();
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0){
+      num.className = 'cnum'; num.textContent = n; sndTick();
+    } else {
+      clearInterval(iv);
+      num.className = 'cgo'; num.textContent = '开始!';
+      sndGo();
+      setTimeout(() => {
+        ov.classList.remove('show');
+        lockedCountdown = false; setPadEnabled(true);
+        startTime = Date.now();
+        timerInt = setInterval(() => {
+          $('timerPill').textContent = ((Date.now() - startTime) / 1000).toFixed(1) + ' 秒';
+        }, 100);
+      }, 550);
+    }
+  }, 1000);
+}
+
+/* ---------- 渲染与输入 ---------- */
+function renderQuestion(){
+  $('question').textContent = questions[idx].text + ' = ?';
+  $('answerText').textContent = input;
+  $('progressPill').textContent = `第 ${idx + 1} / ${TOTAL} 题`;
+  $('qcard').className = 'qcard';
+  $('feedback').textContent = '';
+  $('feedback').className = 'feedback';
+}
+function updateProgress(){
+  $('bar').style.width = (idx / TOTAL * 100) + '%';
+}
+function setPadEnabled(on){
+  document.querySelectorAll('.key').forEach(k => k.disabled = !on);
+}
+function pressDigit(d){
+  if (locked || lockedCountdown) return;
+  if (input.length >= 2) return;           // 最大答案 9×9+8=89，两位足够
+  input += d; sndKey();
+  $('answerText').textContent = input;
+}
+function pressDel(){
+  if (locked || lockedCountdown) return;
+  input = input.slice(0, -1); sndKey();
+  $('answerText').textContent = input;
+}
+function pressConfirm(){
+  if (locked || lockedCountdown) return;
+  if (input === '') return;                // 空答案不提交
+  locked = true; setPadEnabled(false);
+  const q = questions[idx], ok = parseInt(input, 10) === q.ans;
+  const fb = $('feedback'), card = $('qcard');
+  if (ok){
+    okCount++;
+    sndOk();
+    card.className = 'qcard ok';
+    fb.textContent = '✔ 答对啦！'; fb.className = 'feedback ok';
+  } else {
+    sndBad();
+    card.className = 'qcard bad';
+    fb.textContent = `✘ 正确答案：${q.ans}`; fb.className = 'feedback bad';
+    wrongList.push(`${q.text} = ${q.ans}（你答的：${input}）`);
+  }
+  setTimeout(() => {
+    input = '';
+    idx++;
+    updateProgress();
+    if (idx >= TOTAL) endRound();
+    else { locked = false; setPadEnabled(true); renderQuestion(); }
+  }, FEEDBACK_MS);
+}
+
+/* ---------- 结束 ---------- */
+function endRound(){
+  clearInterval(timerInt);
+  const secs = (Date.now() - startTime) / 1000;
+  $('finalTime').textContent = secs.toFixed(1) + ' 秒';
+  $('statOk').textContent = okCount;
+  $('statAcc').textContent = Math.round(okCount / TOTAL * 100) + '%';
+  $('statAvg').textContent = (secs / TOTAL).toFixed(1);
+  $('wrongList').innerHTML = wrongList.length
+    ? '❌ 错题回顾：<br>' + wrongList.join('<br>')
+    : '';
+  $('stars').textContent = okCount === 10 ? '🏆' : okCount >= 7 ? '🎉' : '💪';
+  show('endScreen');
+}
+
+/* ==================== 事件绑定 ==================== */
+$('startBtn').addEventListener('click', () => { getAC(); startRound(); });
+$('retryBtn').addEventListener('click', () => { getAC(); startRound(); });
+$('pad').addEventListener('click', e => {
+  const k = e.target.closest('.key'); if (!k) return;
+  if (k.classList.contains('del')) pressDel();
+  else if (k.id === 'okKey') pressConfirm();
+  else pressDigit(k.dataset.d);
+});
+/* 物理键盘支持（可选）：数字键、退格、回车 */
+document.addEventListener('keydown', e => {
+  if (!$('playScreen').classList.contains('active')) return;
+  if (e.key >= '0' && e.key <= '9') pressDigit(e.key);
+  else if (e.key === 'Backspace') pressDel();
+  else if (e.key === 'Enter') pressConfirm();
+});
+</script>
+</body>
+</html>
